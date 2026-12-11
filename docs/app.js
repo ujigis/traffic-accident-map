@@ -27,7 +27,7 @@
     gsi_blank: { tiles: ['https://cyberjapandata.gsi.go.jp/xyz/blank/{z}/{x}/{y}.png'], max: 14, attr: '<a href="https://maps.gsi.go.jp/development/ichiran.html" target="_blank">国土地理院</a>' },
     osm: { tiles: ['https://tile.openstreetmap.org/{z}/{x}/{y}.png'], max: 19, attr: '© <a href="https://www.openstreetmap.org/copyright" target="_blank">OpenStreetMap</a> contributors' }
   };
-  var CFG = window.APP_CONFIG || {};
+  var CFG = window.APP_CONFIG || {}, AREAS = JUMP;
   var HS = CFG.heatScale || 1, CB2 = CFG.coreBoost || 1, MB = CFG.meshBoost || 1, CR = CFG.coreRadius || 1;  /* 地域版ではヒートマップの色の基準を地域の件数に合わせる */  /* 入口ページ（fukui.html など）が地域設定を渡す */
   var $ = function (id) { return document.getElementById(id); };
   var cb = {};
@@ -121,7 +121,7 @@
     var dns = [['', 'すべて']].concat(Object.keys(cb.dn || {}).map(function (k) { return [k, cb.dn[k]]; }));
     fillSelect($('dn'), dns);
     buildColorUI();
-    var AREAS = CFG.areas || JUMP;
+    AREAS = CFG.areas || JUMP;
     fillSelect($('jump'), [['', CFG.jumpLabel || '（選択してください）']].concat(AREAS.map(function (j, i) { return [i, j[0]]; })));
     $('jump').addEventListener('change', function (e) { if (e.target.value === '') return; var j = AREAS[+e.target.value]; if (j[4]) map.fitBounds(j[4], { padding: 30, maxZoom: 16 }); else map.flyTo({ center: [j[2], j[1]], zoom: j[3] }); if (CFG.chome) selectCity(j[5] || ''); });
     if (CFG.chome && $('chome')) $('chome').addEventListener('change', chomeChange);
@@ -231,8 +231,8 @@
         'heatmap-opacity': ['interpolate', ['linear'], ['zoom'], 9, 0.85, 11, 0.7] } });
       map.addLayer({ id: 'hm-core', type: 'heatmap', source: 'core', 'source-layer': 'acc', minzoom: 11, paint: {
         'heatmap-weight': 1,
-        'heatmap-intensity': ['interpolate', ['linear'], ['zoom'], 11, 0.25 * CB2, 14, 0.5 * CB2, 17, 1.1 * CB2],
-        'heatmap-radius': ['interpolate', ['linear'], ['zoom'], 11, 6 * CR, 14, 14 * CR, 17, 32 * CR],
+        'heatmap-intensity': ['interpolate', ['linear'], ['zoom'], 11, 0.25 * CB2, 14, 0.5 * CB2, 17, 1.1 * (1 + (CB2 - 1) * 0.3)],
+        'heatmap-radius': ['interpolate', ['linear'], ['zoom'], 11, 6 * CR, 14, 14 * CR, 17, 32 * (1 + (CR - 1) * 0.3)],
         'heatmap-color': ramp,
         'heatmap-opacity': ['interpolate', ['linear'], ['zoom'], 11, 0.8, 15, 0.8, 17, 0.45] } });
       map.addLayer({ id: 'pt', type: 'circle', source: 'core', 'source-layer': 'acc', minzoom: 11, layout: { 'circle-sort-key': ['case', ['==', ['get', 'ac'], 1], 1, 0] }, paint: {
@@ -253,6 +253,7 @@
       var ct; map.on('data', function () { clearTimeout(ct); ct = setTimeout(updateCount, 400); });
       apply();
       if (CFG.chome) initChome();
+      if (CFG.local) initLocal();
     });
   }
 
@@ -269,10 +270,10 @@
     map.addLayer({ id: 'chome-sel', type: 'line', source: 'chome', filter: ['==', ['get', 'c'], '__none'], paint: { 'line-color': '#d35400', 'line-width': 3 } });
     fetch(CFG.chome).then(function (r) { return r.json(); }).then(function (g) {
       CH = {}; g.features.forEach(function (f) {
-        var c = f.properties.c; (CH[c] = CH[c] || []).push({ n: f.properties.n, k: f.properties.k || f.properties.n, bb: bboxOf(f.geometry.coordinates, [999, 999, -999, -999]) });
+        var c = f.properties.c; (CH[c] = CH[c] || []).push({ n: f.properties.n, key: c + '|' + f.properties.n, p: f.properties.p || 0, k: f.properties.k || f.properties.n, bb: bboxOf(f.geometry.coordinates, [999, 999, -999, -999]) });
       });
       Object.keys(CH).forEach(function (c) { CH[c].sort(function (p, q) { return p.k.localeCompare(q.k, 'ja'); }); });  /* 読み仮名順 */
-      chReady = true; if (chCity) selectCity(chCity);
+      chReady = true; if (chCity) selectCity(chCity); initStats();
     }).catch(function () { });
   }
   function selectCity(code) {
@@ -282,16 +283,17 @@
     var f = code ? ['==', ['get', 'c'], code] : none;
     if (map.getLayer('chome-line')) { map.setFilter('chome-line', f); map.setFilter('chome-fill', none); map.setFilter('chome-sel', none); }
     sel.innerHTML = ''; var o = document.createElement('option'); o.value = ''; o.textContent = code ? '（町丁・字を選択）' : '（先に市町を選択）'; sel.appendChild(o);
-    if (!code || !chReady || !CH[code]) { sel.disabled = !code || !chReady; return; }
+    if (!code || !chReady || !CH[code]) { sel.disabled = !code || !chReady; refreshStats(); return; }
     CH[code].forEach(function (x, i) { var p = document.createElement('option'); p.value = i; p.textContent = x.n; sel.appendChild(p); });
-    sel.disabled = false;
+    sel.disabled = false; refreshStats();
   }
   function chomeChange() {
     var v = $('chome').value; var none = ['==', ['get', 'c'], '__none'];
-    if (v === '') { map.setFilter('chome-fill', none); map.setFilter('chome-sel', none); return; }
+    if (v === '') { map.setFilter('chome-fill', none); map.setFilter('chome-sel', none); refreshStats(); return; }
     var x = CH[chCity][+v]; var flt = ['all', ['==', ['get', 'c'], chCity], ['==', ['get', 'n'], x.n]];
     map.setFilter('chome-fill', flt); map.setFilter('chome-sel', flt);
     map.fitBounds([[x.bb[0], x.bb[1]], [x.bb[2], x.bb[3]]], { padding: 40, maxZoom: 17 });
+    refreshStats();
   }
 
   function apply() {
@@ -309,6 +311,7 @@
     var low = S.m.length < 12 || S.h0 !== 0 || S.h1 !== 23 || S.w.length < 8 || S.pa || S.ag || S.wx || S.dn;
     $('lowzoomNote').style.color = low ? '#b45309' : '';
     saveHash(); updateCount();
+    refreshStats();
   }
 
   /* ---------- 件数 ---------- */
@@ -437,12 +440,189 @@
     clearTimeout(hashTimer); if (now) run(); else hashTimer = setTimeout(run, 300);
   }
 
+
+  /* ---------- 共有・案内・画像保存（全ページ共通） ---------- */
+  function initExtras() {
+    var hb = $('helpBtn'); if (!hb) return;
+    var help = $('help');
+    function openHelp() { help.hidden = false; }
+    function closeHelp() { help.hidden = true; try { localStorage.setItem('helpSeen1', '1'); } catch (e) { } }
+    hb.addEventListener('click', openHelp); $('helpClose').addEventListener('click', closeHelp);
+    help.addEventListener('click', function (e) { if (e.target === help) closeHelp(); });
+    try { if (!localStorage.getItem('helpSeen1') && !location.hash) openHelp(); } catch (e) { }
+
+    var box = $('shareBox');
+    function shareUrl() { return location.href; }
+    $('shareBtn').addEventListener('click', function () {
+      box.hidden = !box.hidden; $('shMsg').textContent = '';
+      var u = encodeURIComponent(shareUrl()), t = encodeURIComponent(document.title);
+      $('shX').href = 'https://twitter.com/intent/tweet?text=' + t + '&url=' + u;
+      $('shLine').href = 'https://social-plugins.line.me/lineit/share?url=' + u;
+      if (navigator.share) $('shNative').hidden = false;
+    });
+    $('shCopy').addEventListener('click', function () {
+      var u = shareUrl();
+      function ok() { $('shMsg').textContent = 'コピーしました'; }
+      if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(u).then(ok, fallback); else fallback();
+      function fallback() { var ta = document.createElement('textarea'); ta.value = u; document.body.appendChild(ta); ta.select(); try { document.execCommand('copy'); ok(); } catch (e) { $('shMsg').textContent = 'コピーできませんでした'; } document.body.removeChild(ta); }
+    });
+    $('shNative').addEventListener('click', function () { navigator.share({ title: document.title, url: shareUrl() }).catch(function () { }); });
+    $('imgBtn').addEventListener('click', saveImage);
+    if (window.ANALYTICS_TOKEN) {
+      var s = document.createElement('script'); s.defer = true; s.src = 'https://static.cloudflareinsights.com/beacon.min.js';
+      s.setAttribute('data-cf-beacon', JSON.stringify({ token: window.ANALYTICS_TOKEN })); document.head.appendChild(s);
+    }
+  }
+  function saveDownload(blob, name) {
+    var a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click();
+    setTimeout(function () { URL.revokeObjectURL(a.href); document.body.removeChild(a); }, 500);
+  }
+  function saveImage() {
+    if (!map) return;
+    $('imgBtn').disabled = true;
+    map.once('render', function () {
+      var cv = map.getCanvas(), w = cv.width, h = cv.height, bar = Math.round(Math.max(44, w * 0.045));
+      var out = document.createElement('canvas'); out.width = w; out.height = h + bar;
+      var g = out.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, w, h + bar); g.drawImage(cv, 0, 0);
+      g.fillStyle = '#1f2933'; var fs = Math.round(bar * 0.36); g.font = '600 ' + fs + 'px "Hiragino Sans","Yu Gothic UI",Meiryo,sans-serif'; g.textBaseline = 'middle';
+      var line = document.title.split('｜')[0] + '　出典：警察庁 交通事故統計情報オープンデータ（本票）を加工して作成　背景地図：国土地理院ほか　' + location.origin + location.pathname;
+      while (g.measureText(line).width > w - bar * 0.6 && fs > 8) { fs -= 1; g.font = '600 ' + fs + 'px "Hiragino Sans","Yu Gothic UI",Meiryo,sans-serif'; }
+      g.fillText(line, bar * 0.3, h + bar / 2);
+      out.toBlob(function (b) { $('imgBtn').disabled = false; if (b) saveDownload(b, document.title.split('｜')[0] + '.png'); }, 'image/png');
+    });
+    map.triggerRepaint();
+  }
+
+  /* ---------- 福井版：集計・CSV・学校病院 ---------- */
+  var LP = null, FAC = null, LPch = null, CITYN = {}, cityPop = {}, statReady = false;
+  var KIND = { es: '小学校', js: '中学校', hs: '高等学校', kg: '幼稚園・こども園', hp: '病院' };
+  function initLocal() {
+    fetch(CFG.local.pts).then(function (r) { return r.json(); }).then(function (j) { LP = j; initStats(); }).catch(function () { });
+    fetch(CFG.local.fac).then(function (r) { return r.json(); }).then(function (rows) {
+      FAC = rows;
+      var fc = { type: 'FeatureCollection', features: rows.map(function (r) { return { type: 'Feature', properties: { k: r[0], n: r[1] }, geometry: { type: 'Point', coordinates: [r[2], r[3]] } }; }) };
+      map.addSource('fac', { type: 'geojson', data: fc });
+      map.addLayer({ id: 'fac', type: 'circle', source: 'fac', minzoom: 10, filter: ['in', ['get', 'k'], ['literal', []]], paint: {
+        'circle-radius': ['interpolate', ['linear'], ['zoom'], 10, 3.5, 14, 6, 17, 9],
+        'circle-color': ['match', ['get', 'k'], 'es', '#2e9e5b', 'js', '#1a9aa8', 'hs', '#7b4fb5', 'kg', '#e6a817', 'hp', '#e84f9a', '#555'],
+        'circle-stroke-color': '#fff', 'circle-stroke-width': 1.5 } }, 'pt');
+      map.on('mousemove', 'fac', function (e) { var f = e.features && e.features[0]; if (!f) return; var t = $('tip'); t.textContent = KIND[f.properties.k] + '：' + f.properties.n; t.hidden = false; t.style.left = (e.point.x + 14) + 'px'; t.style.top = (e.point.y + 14) + 'px'; });
+      map.on('mouseleave', 'fac', function () { $('tip').hidden = true; });
+      Array.prototype.forEach.call(document.querySelectorAll('input.fac'), function (c) { c.addEventListener('change', facFilter); });
+      facFilter();
+    }).catch(function () { });
+    Array.prototype.forEach.call(document.querySelectorAll('input[name=stab],input[name=ssort]'), function (r) { r.addEventListener('change', refreshStats); });
+    $('csvBtn').addEventListener('click', saveCsv);
+  }
+  function facFilter() {
+    var on = Array.prototype.filter.call(document.querySelectorAll('input.fac'), function (c) { return c.checked; }).map(function (c) { return c.value; });
+    if (map.getLayer('fac')) map.setFilter('fac', ['in', ['get', 'k'], ['literal', on]]);
+  }
+  function initStats() {
+    if (statReady || !LP || !chReady) return;
+    statReady = true;
+    AREAS.forEach(function (j) { if (j[5]) CITYN[j[5]] = j[0]; });
+    Object.keys(CH).forEach(function (c) { cityPop[c] = CH[c].reduce(function (s, x) { return s + x.p; }, 0); });
+    var pos = {}; LPch = LP.L.map(function (k) { return k; });
+    refreshStats();
+  }
+  function matchPt(i) {
+    var c = LP.cols;
+    if (S.y.indexOf(c.y[i]) < 0) return false;
+    if (S.m.length < 12 && S.m.indexOf(c.m[i]) < 0) return false;
+    if (S.w.length < 8) {
+      var dw = c.dw[i], ok = dw > 0 && S.w.indexOf(dw) >= 0;
+      if (!ok && S.w.indexOf(0) >= 0 && c.hl[i] === 1) ok = true;
+      if (!ok) return false;
+    }
+    if (S.h0 !== 0 || S.h1 !== 23) {
+      var h = c.h[i];
+      if (S.h0 <= S.h1 ? (h < S.h0 || h > S.h1) : (h < S.h0 && h > S.h1)) return false;
+    }
+    if (S.ac !== 'all' && c.ac[i] !== +S.ac) return false;
+    if (S.ty !== 'all' && c.ty[i] !== +S.ty) return false;
+    var pg = listOf(PARTY, S.pa); if (pg && pg.indexOf(c.pa[i]) < 0 && pg.indexOf(c.pb[i]) < 0) return false;
+    var ag = listOf(AGE, S.ag); if (ag && ag.indexOf(c.aa[i]) < 0 && ag.indexOf(c.ab[i]) < 0) return false;
+    if (S.wx && c.wx[i] !== +S.wx) return false;
+    if (S.dn && c.dn[i] !== +S.dn) return false;
+    return true;
+  }
+  var nf = function (x) { return x.toLocaleString('ja-JP'); };
+  function rankOf(arr, v) { var r = 1; arr.forEach(function (x) { if (x > v) r++; }); return r; }
+  function refreshStats() {
+    if (!statReady) return;
+    var n = LP.cols.y.length, byCh = {}, byCity = {}, total = 0;
+    for (var i = 0; i < n; i++) {
+      if (!matchPt(i)) continue; total++;
+      var k = LP.L[LP.cols.ch[i]]; if (LP.cols.ch[i] >= 0) byCh[k] = (byCh[k] || 0) + 1;
+      var c = k ? k.split('|')[0] : LP.cols.city[i]; byCity[c] = (byCity[c] || 0) + 1;
+    }
+    var tab = document.querySelector('input[name=stab]:checked').value, sortBy = document.querySelector('input[name=ssort]:checked').value;
+    var cityRows = Object.keys(CITYN).filter(function (c) { return c; }).map(function (c) { var p = cityPop[c] || 0, m = byCity[c] || 0; return { c: c, name: CITYN[c], n: m, p: p, r: p ? m / p * 1000 : 0 }; });
+    var chRows = []; Object.keys(CH).forEach(function (c) { CH[c].forEach(function (x) { var m = byCh[x.key] || 0; chRows.push({ c: c, name: x.n, key: x.key, n: m, p: x.p, r: x.p >= 300 ? m / x.p * 1000 : -1 }); }); });
+    // 選択中の地区
+    var sel = '', cv = $('chome') ? $('chome').value : '';
+    if (cv !== '' && chCity && CH[chCity]) {
+      var x = CH[chCity][+cv], row = chRows.filter(function (r) { return r.key === x.key; })[0];
+      var rn = rankOf(chRows.map(function (r) { return r.n; }), row.n);
+      sel = '<b>' + CITYN[chCity] + ' ' + esc(x.n) + '</b><br>' + nf(row.n) + '件（県内' + nf(chRows.length) + '地区中 ' + rn + '位）<br>人口 ' + nf(row.p) + '人' +
+        (row.r >= 0 ? '　千人あたり ' + row.r.toFixed(1) + '件（人口300人以上の地区中 ' + rankOf(chRows.filter(function (r) { return r.r >= 0; }).map(function (r) { return r.r; }), row.r) + '位）' : '　<span style="color:#6b7785">（人口が少ないため人口あたりは出しません）</span>');
+    } else if (chCity && CITYN[chCity]) {
+      var cr = cityRows.filter(function (r) { return r.c === chCity; })[0];
+      sel = '<b>' + CITYN[chCity] + '</b><br>' + nf(cr.n) + '件（17市町中 ' + rankOf(cityRows.map(function (r) { return r.n; }), cr.n) + '位）<br>人口 ' + nf(cr.p) + '人　千人あたり ' + cr.r.toFixed(1) + '件（' + rankOf(cityRows.map(function (r) { return r.r; }), cr.r) + '位）';
+    }
+    $('statSel').innerHTML = sel + (sel ? '' : '');
+    var rows, head;
+    if (tab === 'city') {
+      rows = cityRows.slice(); head = ['', '市町', '件数', '千人あたり'];
+    } else {
+      rows = chRows.filter(function (r) { return !chCity || r.c === chCity; });
+      head = ['', chCity ? CITYN[chCity] + 'の町丁・字' : '町丁・字（県全体）', '件数', '千人あたり'];
+    }
+    rows.sort(function (a, b) { return sortBy === 'r' ? (b.r - a.r) || (b.n - a.n) : (b.n - a.n) || (b.r - a.r); });
+    if (sortBy === 'r' && tab !== 'city') rows = rows.filter(function (r) { return r.r >= 0; });
+    var show = rows.slice(0, tab === 'city' ? 17 : 15);
+    var html = '<tr>' + head.map(function (t) { return '<th>' + t + '</th>'; }).join('') + '</tr>';
+    show.forEach(function (r, i) {
+      var nm = tab === 'city' ? r.name : (chCity ? r.name : (CITYN[r.c] || '') + ' ' + r.name);
+      var on = (tab === 'city' && r.c === chCity) || (tab !== 'city' && cv !== '' && CH[chCity] && CH[chCity][+cv].key === r.key);
+      html += '<tr class="row' + (on ? ' on' : '') + '" data-c="' + r.c + '" data-n="' + esc(tab === 'city' ? '' : r.name) + '"><td>' + (i + 1) + '</td><td>' + esc(nm) + '</td><td>' + nf(r.n) + '</td><td>' + (r.r >= 0 ? r.r.toFixed(1) : '-') + '</td></tr>';
+    });
+    $('statTable').innerHTML = html;
+    Array.prototype.forEach.call($('statTable').querySelectorAll('tr.row'), function (tr) { tr.addEventListener('click', function () { gotoArea(tr.dataset.c, tr.dataset.n); }); });
+    $('statNote').textContent = '条件に合う福井県内の事故：' + nf(total) + '件。千人あたり＝選択期間の合計件数÷令和2年国勢調査の人口×1000' + (tab === 'city' ? '。' : '（人口300人未満の地区は除外）。') + '行をクリックすると地図が移動します。';
+  }
+  function gotoArea(c, name) {
+    var idx = -1; AREAS.forEach(function (j, i) { if (j[5] === c) idx = i; });
+    if (idx < 0) return;
+    $('jump').value = idx; $('jump').dispatchEvent(new Event('change'));
+    if (name) {
+      var list = CH[c] || [], at = -1; list.forEach(function (x, i) { if (x.n === name) at = i; });
+      if (at >= 0) { $('chome').value = at; chomeChange(); }
+    }
+  }
+  function csvq(v) { v = String(v == null ? '' : v); return /[",\r\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; }
+  function saveCsv() {
+    if (!statReady) return;
+    var c = LP.cols, n = c.y.length, cv = $('chome').value, key = (cv !== '' && chCity && CH[chCity]) ? CH[chCity][+cv].key : null;
+    var rows = [['統計年', '発生月', '発生時', '曜日', '祝日', '事故内容', '死者数', '負傷者数', '事故類型', '昼夜', '天候', '当事者A', '当事者B', '年齢A', '年齢B', '市町', '町丁・字', '緯度', '経度']];
+    for (var i = 0; i < n; i++) {
+      if (!matchPt(i)) continue;
+      var k = c.ch[i] >= 0 ? LP.L[c.ch[i]] : '', cc = k ? k.split('|')[0] : c.city[i];
+      if (key && k !== key) continue; if (!key && chCity && cc !== chCity) continue;
+      rows.push([c.y[i], c.m[i], c.h[i], lab('dw', c.dw[i]), c.hl[i] === 1 ? '祝日' : '', lab('ac', c.ac[i]), c.dead[i], c.inj[i], lab('ty', c.ty[i]), lab('dn', c.dn[i]), lab('wx', c.wx[i]), lab('pa', c.pa[i]), lab('pb', c.pb[i]), lab('aa', c.aa[i]), lab('ab', c.ab[i]), CITYN[cc] || cc, k ? k.split('|')[1] : '', c.lat[i], c.lon[i]]);
+    }
+    var txt = '﻿' + rows.map(function (r) { return r.map(csvq).join(','); }).join('\r\n');
+    saveDownload(new Blob([txt], { type: 'text/csv;charset=utf-8' }), '福井県交通事故_条件に合う事故' + (key ? '_' + key.split('|')[1] : (chCity ? '_' + CITYN[chCity] : '')) + '.csv');
+  }
+  function refreshStats0() { }
+
   /* ---------- 起動 ---------- */
   loadCB();
   var CITY = {};
   fetch('data/city.json').then(function (r) { return r.json(); }).catch(function () { return {}; }).then(function (c) { CITY = c; });
   fetch('data/codebook.json').then(function (r) { return r.json(); }).catch(function () { return {}; }).then(function (j) {
     cb = j; cb.pref = cb.pref || {};
-    loadHash(); buildUI(); syncUI(); initMap();
+    loadHash(); buildUI(); syncUI(); initMap(); initExtras();
   });
 })();

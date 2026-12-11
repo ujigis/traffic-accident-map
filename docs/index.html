@@ -3,9 +3,24 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>全国交通事故オープンデータWebGIS</title>
+<title>全国交通事故マップ</title>
+<meta name="description" content="警察庁の交通事故統計オープンデータ（2019〜2025年、約218万件）を全国の地図で見られるWebGIS。ヒートマップ、条件の絞り込み、事故の詳細表示に対応。">
+<link rel="canonical" href="https://ujigis.github.io/traffic-accident-map/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="交通事故オープンデータWebGIS">
+<meta property="og:title" content="全国交通事故マップ｜警察庁オープンデータ2019〜2025年">
+<meta property="og:description" content="警察庁の交通事故統計オープンデータ（2019〜2025年、約218万件）を全国の地図で見られるWebGIS。ヒートマップ、条件の絞り込み、事故の詳細表示に対応。">
+<meta property="og:url" content="https://ujigis.github.io/traffic-accident-map/">
+<meta property="og:image" content="https://ujigis.github.io/traffic-accident-map/ogp.png">
+<meta property="og:locale" content="ja_JP">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="全国交通事故マップ｜警察庁オープンデータ2019〜2025年">
+<meta name="twitter:description" content="警察庁の交通事故統計オープンデータ（2019〜2025年、約218万件）を全国の地図で見られるWebGIS。ヒートマップ、条件の絞り込み、事故の詳細表示に対応。">
+<meta name="twitter:image" content="https://ujigis.github.io/traffic-accident-map/ogp.png">
+<script>window.ANALYTICS_TOKEN = '0d008cdae6c64d668cb105897bf1d123';  /* Cloudflare Web Analytics のトークンを入れると、アクセス数の集計が有効になります */</script>
+
 <link rel="stylesheet" href="lib/maplibre-gl.css?v=5.24.1">
-<link rel="stylesheet" href="style.css?v=20261211f">
+<link rel="stylesheet" href="style.css?v=20261211g">
 </head>
 <body>
 <div id="app">
@@ -14,6 +29,18 @@
       <button type="button" id="closePanel" aria-label="条件パネルを閉じる">× 閉じて地図を見る</button>
       <h1>全国交通事故マップ</h1>
       <p class="sub">警察庁 交通事故統計情報オープンデータ（本票）2019〜2025年</p>
+      <div class="tools">
+        <button type="button" id="helpBtn">使い方</button>
+        <button type="button" id="shareBtn">共有</button>
+        <button type="button" id="imgBtn">画像で保存</button>
+      </div>
+      <div id="shareBox" hidden>
+        <button type="button" id="shCopy">URLをコピー</button>
+        <a id="shX" target="_blank" rel="noopener">Xで共有</a>
+        <a id="shLine" target="_blank" rel="noopener">LINEで送る</a>
+        <button type="button" id="shNative" hidden>他のアプリへ</button>
+        <span id="shMsg"></span>
+      </div>
     </header>
 
     <section>
@@ -131,6 +158,13 @@
 </div>
 <script src="lib/maplibre-gl.js?v=5.24.1"></script>
 <script src="lib/pmtiles.js?v=3.2.1"></script>
-<script src="app.js?v=20261211f"></script>
+<script src="app.js?v=20261211g"></script>
+<div id="help" hidden>
+  <div class="box" role="dialog" aria-modal="true" aria-labelledby="helpTitle">
+    <h2 id="helpTitle">使い方</h2>
+    <ul><li>左のパネルで、年・月・曜日・時間帯・事故の種類などを絞り込めます。</li><li>遠くではヒートマップ、ズーム11以上では事故1件ごとの点になります（赤＝死亡事故）。点をクリックすると詳細が出ます。</li><li>ヒートマップの色は「画面内での相対的な密度」で、件数そのものではありません。</li><li>月・時間帯・曜日・当事者・年齢・天候・昼夜の絞り込みは、ズーム11以上で反映されます。</li><li>「共有」で今の表示をURLで送れます。「画像で保存」で、地図を画像にできます。</li><li>対象は警察庁の人身事故（本票）のみで、物損事故は含みません。</li></ul>
+    <button type="button" id="helpClose">閉じる</button>
+  </div>
+</div>
 </body>
 </html>
