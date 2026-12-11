@@ -1,4 +1,4 @@
-/* 全国交通事故マップ（試作版） MapLibre GL JS + PMTiles */
+/* 全国交通事故マップ MapLibre GL JS + PMTiles */
 (function () {
   'use strict';
   var YEARS = [2019, 2020, 2021, 2022, 2023, 2024, 2025];
@@ -27,6 +27,7 @@
     gsi_blank: { tiles: ['https://cyberjapandata.gsi.go.jp/xyz/blank/{z}/{x}/{y}.png'], max: 14, attr: '<a href="https://maps.gsi.go.jp/development/ichiran.html" target="_blank">国土地理院</a>' },
     osm: { tiles: ['https://tile.openstreetmap.org/{z}/{x}/{y}.png'], max: 19, attr: '© <a href="https://www.openstreetmap.org/copyright" target="_blank">OpenStreetMap</a> contributors' }
   };
+  var CFG = window.APP_CONFIG || {};  /* 入口ページ（fukui.html など）が地域設定を渡す */
   var $ = function (id) { return document.getElementById(id); };
   var cb = {};
 
@@ -119,8 +120,9 @@
     var dns = [['', 'すべて']].concat(Object.keys(cb.dn || {}).map(function (k) { return [k, cb.dn[k]]; }));
     fillSelect($('dn'), dns);
     buildColorUI();
-    fillSelect($('jump'), [['', '（選択してください）']].concat(JUMP.map(function (j, i) { return [i, j[0]]; })));
-    $('jump').addEventListener('change', function (e) { if (e.target.value === '') return; var j = JUMP[+e.target.value]; map.flyTo({ center: [j[2], j[1]], zoom: j[3] }); });
+    var AREAS = CFG.areas || JUMP;
+    fillSelect($('jump'), [['', CFG.jumpLabel || '（選択してください）']].concat(AREAS.map(function (j, i) { return [i, j[0]]; })));
+    $('jump').addEventListener('change', function (e) { if (e.target.value === '') return; var j = AREAS[+e.target.value]; if (j[4]) map.fitBounds(j[4], { padding: 30, maxZoom: 16 }); else map.flyTo({ center: [j[2], j[1]], zoom: j[3] }); });
     ['h0', 'h1'].forEach(function (id) { $(id).addEventListener('change', function () { S.h0 = +$('h0').value; S.h1 = +$('h1').value; apply(); }); });
     Array.prototype.forEach.call(document.querySelectorAll('input[name=mode]'), function (r) { r.addEventListener('change', function () { S.mode = r.value; apply(); }); });
     Array.prototype.forEach.call(document.querySelectorAll('input[name=ac]'), function (r) { r.addEventListener('change', function () { S.ac = r.value; apply(); }); });
@@ -210,8 +212,9 @@
       style.sources['bm_' + k] = { type: 'raster', tiles: BASE[k].tiles, tileSize: 256, maxzoom: BASE[k].max, attribution: BASE[k].attr };
       style.layers.push({ id: 'bm_' + k, type: 'raster', source: 'bm_' + k, layout: { visibility: k === S.bm ? 'visible' : 'none' } });
     });
-    var ini = hashView() || { center: [137.5, 37.5], zoom: 4.6 };
+    var ini = hashView() || CFG.view || { center: [137.5, 37.5], zoom: 4.6 };
     map = new maplibregl.Map({ container: 'map', style: style, center: ini.center, zoom: ini.zoom, maxZoom: 18, hash: false, attributionControl: { compact: true } });
+    if (!hashView() && CFG.bounds) map.fitBounds(CFG.bounds, { padding: 20, animate: false });
     window.__map = map; map.addControl(new maplibregl.NavigationControl({ showCompass: false }), 'top-right');
     map.addControl(new maplibregl.ScaleControl({ unit: 'metric' }), 'bottom-right');
     map.on('load', function () {
