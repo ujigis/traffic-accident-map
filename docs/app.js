@@ -28,7 +28,7 @@
     osm: { tiles: ['https://tile.openstreetmap.org/{z}/{x}/{y}.png'], max: 19, attr: '© <a href="https://www.openstreetmap.org/copyright" target="_blank">OpenStreetMap</a> contributors' }
   };
   var CFG = window.APP_CONFIG || {};
-  var HS = CFG.heatScale || 1, CB2 = CFG.coreBoost || 1;  /* 地域版ではヒートマップの色の基準を地域の件数に合わせる */  /* 入口ページ（fukui.html など）が地域設定を渡す */
+  var HS = CFG.heatScale || 1, CB2 = CFG.coreBoost || 1, MB = CFG.meshBoost || 1, CR = CFG.coreRadius || 1;  /* 地域版ではヒートマップの色の基準を地域の件数に合わせる */  /* 入口ページ（fukui.html など）が地域設定を渡す */
   var $ = function (id) { return document.getElementById(id); };
   var cb = {};
 
@@ -224,14 +224,14 @@
       var ramp = ['interpolate', ['linear'], ['heatmap-density'], 0, 'rgba(44,123,182,0)', 0.15, 'rgba(44,123,182,0.55)', 0.35, 'rgba(171,217,233,0.75)', 0.55, 'rgba(255,255,191,0.85)', 0.75, 'rgba(253,174,97,0.9)', 1, 'rgba(215,25,28,0.95)'];
       map.addLayer({ id: 'hm-mesh', type: 'heatmap', source: 'mesh', 'source-layer': 'mesh', maxzoom: 11, paint: {
         'heatmap-weight': ['interpolate', ['linear'], 0, 0, 0, 1, 1],
-        'heatmap-intensity': ['interpolate', ['linear'], ['zoom'], 3, 4, 5, 3, 7, 1.6, 9, 1.0, 11, 0.8],
+        'heatmap-intensity': ['interpolate', ['linear'], ['zoom'], 3, 4 * MB, 5, 3 * MB, 7, 1.6 * MB, 9, 1.0 * MB, 11, 0.8 * MB],
         'heatmap-radius': ['interpolate', ['linear'], ['zoom'], 3, 8, 6, 13, 8, 18, 10, 28, 11, 34],
         'heatmap-color': ramp,
         'heatmap-opacity': ['interpolate', ['linear'], ['zoom'], 9, 0.85, 11, 0.7] } });
       map.addLayer({ id: 'hm-core', type: 'heatmap', source: 'core', 'source-layer': 'acc', minzoom: 11, paint: {
         'heatmap-weight': 1,
         'heatmap-intensity': ['interpolate', ['linear'], ['zoom'], 11, 0.25 * CB2, 14, 0.5 * CB2, 17, 1.1 * CB2],
-        'heatmap-radius': ['interpolate', ['linear'], ['zoom'], 11, 6, 14, 14, 17, 32],
+        'heatmap-radius': ['interpolate', ['linear'], ['zoom'], 11, 6 * CR, 14, 14 * CR, 17, 32 * CR],
         'heatmap-color': ramp,
         'heatmap-opacity': ['interpolate', ['linear'], ['zoom'], 11, 0.8, 15, 0.8, 17, 0.45] } });
       map.addLayer({ id: 'pt', type: 'circle', source: 'core', 'source-layer': 'acc', minzoom: 11, layout: { 'circle-sort-key': ['case', ['==', ['get', 'ac'], 1], 1, 0] }, paint: {
