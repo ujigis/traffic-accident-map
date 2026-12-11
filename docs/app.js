@@ -27,7 +27,8 @@
     gsi_blank: { tiles: ['https://cyberjapandata.gsi.go.jp/xyz/blank/{z}/{x}/{y}.png'], max: 14, attr: '<a href="https://maps.gsi.go.jp/development/ichiran.html" target="_blank">国土地理院</a>' },
     osm: { tiles: ['https://tile.openstreetmap.org/{z}/{x}/{y}.png'], max: 19, attr: '© <a href="https://www.openstreetmap.org/copyright" target="_blank">OpenStreetMap</a> contributors' }
   };
-  var CFG = window.APP_CONFIG || {};  /* 入口ページ（fukui.html など）が地域設定を渡す */
+  var CFG = window.APP_CONFIG || {};
+  var HS = CFG.heatScale || 1, CB2 = CFG.coreBoost || 1;  /* 地域版ではヒートマップの色の基準を地域の件数に合わせる */  /* 入口ページ（fukui.html など）が地域設定を渡す */
   var $ = function (id) { return document.getElementById(id); };
   var cb = {};
 
@@ -229,7 +230,7 @@
         'heatmap-opacity': ['interpolate', ['linear'], ['zoom'], 9, 0.85, 11, 0.7] } });
       map.addLayer({ id: 'hm-core', type: 'heatmap', source: 'core', 'source-layer': 'acc', minzoom: 11, paint: {
         'heatmap-weight': 1,
-        'heatmap-intensity': ['interpolate', ['linear'], ['zoom'], 11, 0.25, 14, 0.5, 17, 1.1],
+        'heatmap-intensity': ['interpolate', ['linear'], ['zoom'], 11, 0.25 * CB2, 14, 0.5 * CB2, 17, 1.1 * CB2],
         'heatmap-radius': ['interpolate', ['linear'], ['zoom'], 11, 6, 14, 14, 17, 32],
         'heatmap-color': ramp,
         'heatmap-opacity': ['interpolate', ['linear'], ['zoom'], 11, 0.8, 15, 0.8, 17, 0.45] } });
@@ -261,7 +262,7 @@
     map.setFilter('pt', f); map.setFilter('hm-core', f);
     map.setPaintProperty('hm-core', 'heatmap-weight', coreWeight());
     var w = meshWeight();
-    map.setPaintProperty('hm-mesh', 'heatmap-weight', w === 0 ? 0 : ['interpolate', ['linear'], w, 0, 0, 3, 0.1, 20, 0.3, 100, 0.65, 400, 1]);
+    map.setPaintProperty('hm-mesh', 'heatmap-weight', w === 0 ? 0 : ['interpolate', ['linear'], w, 0, 0, 3 * HS, 0.1, 20 * HS, 0.3, 100 * HS, 0.65, 400 * HS, 1]);
     var showH = S.mode !== 'points', showP = S.mode !== 'heat';
     ['hm-mesh', 'hm-core'].forEach(function (id) { map.setLayoutProperty(id, 'visibility', showH ? 'visible' : 'none'); });
     map.setLayoutProperty('pt', 'visibility', showP ? 'visible' : 'none');
