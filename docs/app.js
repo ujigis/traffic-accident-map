@@ -123,7 +123,8 @@
     buildColorUI();
     var AREAS = CFG.areas || JUMP;
     fillSelect($('jump'), [['', CFG.jumpLabel || '（選択してください）']].concat(AREAS.map(function (j, i) { return [i, j[0]]; })));
-    $('jump').addEventListener('change', function (e) { if (e.target.value === '') return; var j = AREAS[+e.target.value]; if (j[4]) map.fitBounds(j[4], { padding: 30, maxZoom: 16 }); else map.flyTo({ center: [j[2], j[1]], zoom: j[3] }); });
+    $('jump').addEventListener('change', function (e) { if (e.target.value === '') return; var j = AREAS[+e.target.value]; if (j[4]) map.fitBounds(j[4], { padding: 30, maxZoom: 16 }); else map.flyTo({ center: [j[2], j[1]], zoom: j[3] }); if (CFG.chome) selectCity(j[5] || ''); });
+    if (CFG.chome && $('chome')) $('chome').addEventListener('change', chomeChange);
     ['h0', 'h1'].forEach(function (id) { $(id).addEventListener('change', function () { S.h0 = +$('h0').value; S.h1 = +$('h1').value; apply(); }); });
     Array.prototype.forEach.call(document.querySelectorAll('input[name=mode]'), function (r) { r.addEventListener('change', function () { S.mode = r.value; apply(); }); });
     Array.prototype.forEach.call(document.querySelectorAll('input[name=ac]'), function (r) { r.addEventListener('change', function () { S.ac = r.value; apply(); }); });
@@ -251,7 +252,45 @@
       map.on('idle', updateCount);
       var ct; map.on('data', function () { clearTimeout(ct); ct = setTimeout(updateCount, 400); });
       apply();
+      if (CFG.chome) initChome();
     });
+  }
+
+  /* ---------- 町丁・字の境界（地域版のみ） ---------- */
+  var CH = null, chReady = false, chCity = '';
+  function bboxOf(c, b) {
+    if (typeof c[0] === 'number') { if (c[0] < b[0]) b[0] = c[0]; if (c[1] < b[1]) b[1] = c[1]; if (c[0] > b[2]) b[2] = c[0]; if (c[1] > b[3]) b[3] = c[1]; return b; }
+    c.forEach(function (x) { bboxOf(x, b); }); return b;
+  }
+  function initChome() {
+    map.addSource('chome', { type: 'geojson', data: CFG.chome });
+    map.addLayer({ id: 'chome-line', type: 'line', source: 'chome', filter: ['==', ['get', 'c'], '__none'], paint: { 'line-color': '#7a5c3a', 'line-width': 0.9, 'line-opacity': 0.55, 'line-dasharray': [3, 2] } }, 'hm-mesh');
+    map.addLayer({ id: 'chome-fill', type: 'fill', source: 'chome', filter: ['==', ['get', 'c'], '__none'], paint: { 'fill-color': '#f4a300', 'fill-opacity': 0.10 } }, 'hm-mesh');
+    map.addLayer({ id: 'chome-sel', type: 'line', source: 'chome', filter: ['==', ['get', 'c'], '__none'], paint: { 'line-color': '#d35400', 'line-width': 3 } });
+    fetch(CFG.chome).then(function (r) { return r.json(); }).then(function (g) {
+      CH = {}; g.features.forEach(function (f) {
+        var c = f.properties.c; (CH[c] = CH[c] || []).push({ n: f.properties.n, bb: bboxOf(f.geometry.coordinates, [999, 999, -999, -999]) });
+      });
+      chReady = true; if (chCity) selectCity(chCity);
+    }).catch(function () { });
+  }
+  function selectCity(code) {
+    chCity = code;
+    var sel = $('chome'); if (!sel) return;
+    var none = ['==', ['get', 'c'], '__none'];
+    var f = code ? ['==', ['get', 'c'], code] : none;
+    if (map.getLayer('chome-line')) { map.setFilter('chome-line', f); map.setFilter('chome-fill', none); map.setFilter('chome-sel', none); }
+    sel.innerHTML = ''; var o = document.createElement('option'); o.value = ''; o.textContent = code ? '（町丁・字を選択）' : '（先に市町を選択）'; sel.appendChild(o);
+    if (!code || !chReady || !CH[code]) { sel.disabled = !code || !chReady; return; }
+    CH[code].forEach(function (x, i) { var p = document.createElement('option'); p.value = i; p.textContent = x.n; sel.appendChild(p); });
+    sel.disabled = false;
+  }
+  function chomeChange() {
+    var v = $('chome').value; var none = ['==', ['get', 'c'], '__none'];
+    if (v === '') { map.setFilter('chome-fill', none); map.setFilter('chome-sel', none); return; }
+    var x = CH[chCity][+v]; var flt = ['all', ['==', ['get', 'c'], chCity], ['==', ['get', 'n'], x.n]];
+    map.setFilter('chome-fill', flt); map.setFilter('chome-sel', flt);
+    map.fitBounds([[x.bb[0], x.bb[1]], [x.bb[2], x.bb[3]]], { padding: 40, maxZoom: 17 });
   }
 
   function apply() {
