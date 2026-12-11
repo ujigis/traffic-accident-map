@@ -269,8 +269,9 @@
     map.addLayer({ id: 'chome-sel', type: 'line', source: 'chome', filter: ['==', ['get', 'c'], '__none'], paint: { 'line-color': '#d35400', 'line-width': 3 } });
     fetch(CFG.chome).then(function (r) { return r.json(); }).then(function (g) {
       CH = {}; g.features.forEach(function (f) {
-        var c = f.properties.c; (CH[c] = CH[c] || []).push({ n: f.properties.n, bb: bboxOf(f.geometry.coordinates, [999, 999, -999, -999]) });
+        var c = f.properties.c; (CH[c] = CH[c] || []).push({ n: f.properties.n, k: f.properties.k || f.properties.n, bb: bboxOf(f.geometry.coordinates, [999, 999, -999, -999]) });
       });
+      Object.keys(CH).forEach(function (c) { CH[c].sort(function (p, q) { return p.k.localeCompare(q.k, 'ja'); }); });  /* 読み仮名順 */
       chReady = true; if (chCity) selectCity(chCity);
     }).catch(function () { });
   }
