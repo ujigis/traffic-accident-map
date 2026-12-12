@@ -20,7 +20,7 @@
 <script>window.ANALYTICS_TOKEN = '0d008cdae6c64d668cb105897bf1d123';  /* Cloudflare Web Analytics のトークンを入れると、アクセス数の集計が有効になります */</script>
 
 <link rel="stylesheet" href="lib/maplibre-gl.css?v=5.24.1">
-<link rel="stylesheet" href="style.css?v=20261212m">
+<link rel="stylesheet" href="style.css?v=20261212n">
 </head>
 <body>
 <div id="app">
@@ -54,6 +54,8 @@
       <label class="chk"><input type="checkbox" id="wDeath"> 死亡事故を重く見る（ヒートマップ）</label>
       <div class="legend dots" id="dotLegend"></div>
       <div class="legend"><span>低</span><i></i><span>高</span><small>（画面内の相対的な密度）</small></div>
+      <div class="hmk"><div style="display:flex;justify-content:space-between;font-size:12px"><span>ヒートマップの濃さ</span><button type="button" id="hmKreset" class="mini">標準</button></div>
+      <input type="range" id="hmK" min="0" max="100" value="50" step="1" style="width:100%"><div style="display:flex;justify-content:space-between;font-size:11px;color:#667"><span>軽め</span><span>重め</span></div></div>
     </section>
 
     <section>
@@ -167,7 +169,7 @@
 </div>
 <script src="lib/maplibre-gl.js?v=5.24.1"></script>
 <script src="lib/pmtiles.js?v=3.2.1"></script>
-<script src="app.js?v=20261212m"></script>
+<script src="app.js?v=20261212n"></script>
 <div id="help" hidden>
   <div class="box" role="dialog" aria-modal="true" aria-labelledby="helpTitle">
     <h2 id="helpTitle">使い方</h2>

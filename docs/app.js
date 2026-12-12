@@ -265,6 +265,7 @@
       map.on('moveend', function () { saveHash(); updateCount(); });
       map.on('idle', updateCount);
       var ct; map.on('data', function () { clearTimeout(ct); ct = setTimeout(updateCount, 400); });
+      initHeatK();
       apply();
       if (CFG.chome) initChome();
       if (CFG.local) initLocal();
@@ -398,6 +399,20 @@
     map.setFilter('hl-city', fc); map.setFilter('hl-fill', fc);
     map.setFilter('hl-pref', ['==', ['get', 'pc'], (!city && pref) ? pref : '__none']);
   }
+  /* ヒートマップの濃さ（スライダー）：色の出方を軽め〜重めに */
+  function heatK(v) { return Math.pow(2, (v - 50) / 25); }
+  function setHeatK(v) {
+    var k = heatK(v);
+    if (map.getLayer('hm-mesh')) map.setPaintProperty('hm-mesh', 'heatmap-intensity', ['interpolate', ['linear'], ['zoom'], 3, 4 * MB * k, 5, 3 * MB * k, 7, 1.6 * MB * k, 9, 1.0 * MB * k, 11, 0.8 * MB * k]);
+    if (map.getLayer('hm-core')) map.setPaintProperty('hm-core', 'heatmap-intensity', ['interpolate', ['linear'], ['zoom'], 11, 0.25 * CB2 * k, 14, 0.5 * CB2 * k, 17, 1.1 * (1 + (CB2 - 1) * 0.3) * k]);
+  }
+  function initHeatK() {
+    var s = $('hmK'); if (!s) return;
+    var v = 50; try { var q = localStorage.getItem('hmK'); if (q !== null && !isNaN(+q)) v = +q; } catch (e) { }
+    s.value = v; if (v !== 50) setHeatK(v);
+    s.addEventListener('input', function () { setHeatK(+s.value); try { localStorage.setItem('hmK', s.value); } catch (e) { } });
+    var r = $('hmKreset'); if (r) r.addEventListener('click', function () { s.value = 50; setHeatK(50); try { localStorage.setItem('hmK', '50'); } catch (e) { } });
+  }
   var CT = null;
   function fillCities(pi) {
     var sel = $('jumpCity'); if (!sel) return;
@@ -407,7 +422,7 @@
       sel.hidden = !rows.length;
     };
     sel.hidden = true; if (pi < 1) return;
-    if (CT) put(); else fetch('data/cities.json?v=20261212m').then(function (r) { return r.json(); }).then(function (j) { CT = j; put(); }).catch(function () { });
+    if (CT) put(); else fetch('data/cities.json?v=20261212n').then(function (r) { return r.json(); }).then(function (j) { CT = j; put(); }).catch(function () { });
   }
   function bdVis(k) { var on = true; try { var v = localStorage.getItem(k); if (v !== null) on = v === '1'; } catch (e) { } return on ? 'visible' : 'none'; }
   function initBoundary() {

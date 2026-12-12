@@ -102,3 +102,5 @@ body.panel-hidden #togglePanel{display:block}
 .gbtns a:hover{background:#eaf2fb}
 
 .facLabel{font-size:11px;font-weight:700;white-space:nowrap;pointer-events:none;text-shadow:-1px -1px 0 #fff,1px -1px 0 #fff,-1px 1px 0 #fff,1px 1px 0 #fff,0 0 3px #fff}
+
+.hmk{margin:6px 0 4px}.hmk .mini{font-size:11px;padding:1px 8px;border:1px solid #9bb;background:#f4f8fb;border-radius:4px;cursor:pointer}
