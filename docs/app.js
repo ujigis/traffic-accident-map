@@ -238,12 +238,12 @@
       map.addSource('bound', { type: 'vector', url: abs('data/bound.pmtiles') });
       map.addLayer({ id: 'bd-city', type: 'line', source: 'bound', 'source-layer': 'city', minzoom: 6,
         layout: { visibility: bdVis('bdCity') },
-        paint: { 'line-color': '#5b6b7d', 'line-opacity': ['interpolate', ['linear'], ['zoom'], 6, 0.35, 10, 0.7],
-          'line-width': ['interpolate', ['linear'], ['zoom'], 6, 0.4, 10, 0.9, 14, 1.6], 'line-dasharray': [4, 2] } });
+        paint: { 'line-color': '#3f5166', 'line-opacity': ['interpolate', ['linear'], ['zoom'], 6, 0.6, 9, 0.9],
+          'line-width': ['interpolate', ['linear'], ['zoom'], 6, 0.8, 9, 1.4, 12, 1.9, 16, 2.4], 'line-dasharray': [3, 2] } });
       map.addLayer({ id: 'bd-pref', type: 'line', source: 'bound', 'source-layer': 'pref',
         layout: { visibility: bdVis('bdPref') },
         paint: { 'line-color': '#2b3a4a', 'line-opacity': 0.85,
-          'line-width': ['interpolate', ['linear'], ['zoom'], 3, 0.6, 8, 1.4, 12, 2.4, 16, 3.2] } });
+          'line-width': ['interpolate', ['linear'], ['zoom'], 3, 0.8, 8, 2.0, 12, 3.0, 16, 4.0] } });
       map.addLayer({ id: 'pt', type: 'circle', source: 'core', 'source-layer': 'acc', minzoom: 11, layout: { 'circle-sort-key': ['case', ['==', ['get', 'ac'], 1], 1, 0] }, paint: {
         'circle-radius': ['interpolate', ['linear'], ['zoom'],
           11, ['case', ['==', ['get', 'ac'], 1], 3, 1.2],
@@ -508,7 +508,7 @@
       var out = document.createElement('canvas'); out.width = w; out.height = h + bar;
       var g = out.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, w, h + bar); g.drawImage(cv, 0, 0);
       g.fillStyle = '#1f2933'; var fs = Math.round(bar * 0.36); g.font = '600 ' + fs + 'px "Hiragino Sans","Yu Gothic UI",Meiryo,sans-serif'; g.textBaseline = 'middle';
-      var line = document.title.split('｜')[0] + '　出典：警察庁 交通事故統計情報オープンデータ（本票）を加工して作成　背景地図：国土地理院ほか　' + location.origin + location.pathname;
+      var line = document.title.split('｜')[0] + '　出典：警察庁「交通事故統計情報のオープンデータ」（本票）を加工して作成（警察庁が作成したものではありません）　背景地図：国土地理院ほか　' + location.origin + location.pathname;
       while (g.measureText(line).width > w - bar * 0.6 && fs > 8) { fs -= 1; g.font = '600 ' + fs + 'px "Hiragino Sans","Yu Gothic UI",Meiryo,sans-serif'; }
       g.fillText(line, bar * 0.3, h + bar / 2);
       out.toBlob(function (b) { $('imgBtn').disabled = false; if (b) saveDownload(b, document.title.split('｜')[0] + '.png'); }, 'image/png');
@@ -635,6 +635,7 @@
       if (key && k !== key) continue; if (!key && chCity && cc !== chCity) continue;
       rows.push([c.y[i], c.m[i], c.h[i], lab('dw', c.dw[i]), c.hl[i] === 1 ? '祝日' : '', lab('ac', c.ac[i]), c.dead[i], c.inj[i], lab('ty', c.ty[i]), lab('dn', c.dn[i]), lab('wx', c.wx[i]), lab('pa', c.pa[i]), lab('pb', c.pb[i]), lab('aa', c.aa[i]), lab('ab', c.ab[i]), CITYN[cc] || cc, k ? k.split('|')[1] : '', c.lat[i], c.lon[i]]);
     }
+    rows.push([]); rows.push(['出典：警察庁「交通事故統計情報のオープンデータ」（本票）（https://www.npa.go.jp/publications/statistics/koutsuu/opendata/index_opendata.html）を加工して作成（警察庁が作成したものではありません）']);
     var txt = '﻿' + rows.map(function (r) { return r.map(csvq).join(','); }).join('\r\n');
     saveDownload(new Blob([txt], { type: 'text/csv;charset=utf-8' }), '福井県交通事故_条件に合う事故' + (key ? '_' + key.split('|')[1] : (chCity ? '_' + CITYN[chCity] : '')) + '.csv');
   }
