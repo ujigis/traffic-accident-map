@@ -274,7 +274,7 @@
   }
   function initChome() {
     map.addSource('chome', { type: 'geojson', data: CFG.chome });
-    map.addLayer({ id: 'chome-line', type: 'line', source: 'chome', filter: ['==', ['get', 'c'], '__none'], paint: { 'line-color': '#7a5c3a', 'line-width': 0.9, 'line-opacity': 0.55, 'line-dasharray': [3, 2] } }, 'hm-mesh');
+    map.addLayer({ id: 'chome-line', type: 'line', source: 'chome', minzoom: 11.5, layout: { visibility: bdVis('bdChome') }, paint: { 'line-color': '#8f4a12', 'line-width': ['interpolate', ['linear'], ['zoom'], 11.5, 0.7, 13, 1.1, 16, 1.8], 'line-opacity': ['interpolate', ['linear'], ['zoom'], 11.5, 0, 12.5, 0.6, 14, 0.9], 'line-dasharray': [5, 3] } }, 'pt');
     map.addLayer({ id: 'chome-fill', type: 'fill', source: 'chome', filter: ['==', ['get', 'c'], '__none'], paint: { 'fill-color': '#f4a300', 'fill-opacity': 0.10 } }, 'hm-mesh');
     map.addLayer({ id: 'chome-sel', type: 'line', source: 'chome', filter: ['==', ['get', 'c'], '__none'], paint: { 'line-color': '#d35400', 'line-width': 3 } });
     fetch(CFG.chome).then(function (r) { return r.json(); }).then(function (g) {
@@ -290,7 +290,7 @@
     var sel = $('chome'); if (!sel) return;
     var none = ['==', ['get', 'c'], '__none'];
     var f = code ? ['==', ['get', 'c'], code] : none;
-    if (map.getLayer('chome-line')) { map.setFilter('chome-line', f); map.setFilter('chome-fill', none); map.setFilter('chome-sel', none); }
+    if (map.getLayer('chome-line')) { map.setFilter('chome-fill', none); map.setFilter('chome-sel', none); }
     sel.innerHTML = ''; var o = document.createElement('option'); o.value = ''; o.textContent = code ? '（町丁・字を選択）' : '（先に市町を選択）'; sel.appendChild(o);
     if (!code || !chReady || !CH[code]) { sel.disabled = !code || !chReady; refreshStats(); return; }
     CH[code].forEach(function (x, i) { var p = document.createElement('option'); p.value = i; p.textContent = x.n; sel.appendChild(p); });
@@ -387,11 +387,11 @@
   }
   function bdVis(k) { var on = true; try { var v = localStorage.getItem(k); if (v !== null) on = v === '1'; } catch (e) { } return on ? 'visible' : 'none'; }
   function initBoundary() {
-    ['bdPref', 'bdCity'].forEach(function (k) {
+    ['bdPref', 'bdCity', 'bdChome'].forEach(function (k) {
       var el = $(k); if (!el) return; el.checked = bdVis(k) === 'visible';
       el.addEventListener('change', function () {
         try { localStorage.setItem(k, el.checked ? '1' : '0'); } catch (e) { }
-        var id = k === 'bdPref' ? 'bd-pref' : 'bd-city';
+        var id = k === 'bdPref' ? 'bd-pref' : k === 'bdChome' ? 'chome-line' : 'bd-city';
         if (map.getLayer(id)) map.setLayoutProperty(id, 'visibility', el.checked ? 'visible' : 'none');
       });
     });
