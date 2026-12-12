@@ -20,7 +20,7 @@
 <script>window.ANALYTICS_TOKEN = '0d008cdae6c64d668cb105897bf1d123';  /* Cloudflare Web Analytics のトークンを入れると、アクセス数の集計が有効になります */</script>
 
 <link rel="stylesheet" href="lib/maplibre-gl.css?v=5.24.1">
-<link rel="stylesheet" href="style.css?v=20261211g">
+<link rel="stylesheet" href="style.css?v=20261212b">
 </head>
 <body>
 <div id="app">
@@ -33,6 +33,7 @@
         <button type="button" id="helpBtn">使い方</button>
         <button type="button" id="shareBtn">共有</button>
         <button type="button" id="imgBtn">画像で保存</button>
+        <a class="lnk" href="index.html">全国版へ</a>
       </div>
       <div id="shareBox" hidden>
         <button type="button" id="shCopy">URLをコピー</button>
@@ -60,6 +61,12 @@
       <select id="colorBy"></select>
       <div id="colorRows"></div>
       <div class="mini"><button type="button" id="colorReset">この基準の色を元に戻す</button></div>
+    </section>
+
+    <section>
+      <h2>境界線</h2>
+      <label class="chk"><input type="checkbox" id="bdPref"> 都道府県界</label>
+      <label class="chk"><input type="checkbox" id="bdCity"> 市区町村界</label>
     </section>
 
     <section>
@@ -161,11 +168,12 @@
 
     <footer>
       <p><b>出典</b>：警察庁「交通事故統計情報のオープンデータ」（本票、2019〜2025年）を加工して作成。市区町村名は、標準地域コードに基づく名称（geolonia/japanese-addresses）を対応させたものです。</p>
+      <p><b>境界線</b>：国土交通省「国土数値情報（行政区域データ N03）」令和7年1月1日時点を加工して作成。</p>
       <p><b>背景地図</b>：<a href="https://maps.gsi.go.jp/development/ichiran.html" target="_blank" rel="noopener">国土地理院</a>、衛星写真：Esri, Maxar, Earthstar Geographics、© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors。</p>
       <p><b>ご利用上の注意</b>：人身事故のみで、物損事故は含みません。年は警察庁の統計年です。地点の位置は元データの座標精度に依存し、ヒートマップは表示範囲内の相対的な密度です。</p>
       <p><b>学校・病院</b>：国土交通省「国土数値情報」学校データ（P29、令和3年度）・医療機関データ（P04、令和2年度）を加工して作成。<br><b>人口</b>：令和2年国勢調査（小地域集計）。</p>
       <p><b>町丁・字の境界</b>：総務省統計局「令和2年国勢調査 小地域（町丁・字等）境界データ」（e-Stat）を加工して作成（政府標準利用規約に基づく）。</p>
-      <p><b>作成</b>：青木和人（福井県立大学 地域政策学部）　<a href="https://researchmap.jp/KazutoAOKI" target="_blank" rel="noopener">researchmap</a><br>最終更新：2026年12月11日</p>
+      <p><b>作成</b>：青木和人（福井県立大学 地域政策学部）　<a href="https://researchmap.jp/KazutoAOKI" target="_blank" rel="noopener">researchmap</a><br>最終更新：2026年12月12日</p>
     </footer>
   </aside>
 
@@ -187,17 +195,17 @@
 window.APP_CONFIG = {
   bounds: [[135.45, 35.38], [136.65, 36.28]],
   view: { center: [136.05, 35.83], zoom: 8.3 },
-  local: { pts: 'data/fukui_pts.json?v=20261211g', fac: 'data/fukui_fac.json?v=20261211g' },
+  local: { pts: 'data/fukui_pts.json?v=20261212b', fac: 'data/fukui_fac.json?v=20261212b' },
   heatScale: 0.12,
   coreBoost: 3,
   coreRadius: 3,
   meshBoost: 2,
-  chome: 'data/fukui_chome.geojson?v=20261211g',
+  chome: 'data/fukui_chome.geojson?v=20261212b',
   jumpLabel: '（市町を選択）',
   areas: [["福井県全体", 36.0, 136.0, 8.6, [[135.52, 35.4], [136.62, 36.27]], ""], ["福井市", 36.065, 136.221, 13, [[136.1259, 35.9959], [136.3161, 36.1341]], "201"], ["敦賀市", 35.66, 136.084, 13, [[136.0263, 35.5763], [136.1416, 35.7438]], "202"], ["小浜市", 35.4826, 135.7416, 13, [[135.6743, 35.4341], [135.809, 35.531]], "204"], ["大野市", 35.9442, 136.6053, 13, [[136.4594, 35.875], [136.7512, 36.0134]], "205"], ["勝山市", 36.0637, 136.4959, 13, [[136.4186, 36.0221], [136.5733, 36.1053]], "206"], ["鯖江市", 35.9609, 136.195, 13, [[136.1444, 35.9323], [136.2456, 35.9895]], "207"], ["あわら市", 36.226, 136.2352, 13, [[136.1836, 36.1891], [136.2868, 36.2629]], "208"], ["越前市", 35.8991, 136.2058, 13, [[136.1354, 35.8622], [136.2761, 35.936]], "209"], ["坂井市", 36.1709, 136.2242, 13, [[136.1293, 36.1084], [136.319, 36.2333]], "210"], ["永平寺町", 36.0886, 136.351, 13, [[136.2791, 36.0645], [136.4228, 36.1127]], "322"], ["池田町", 35.8851, 136.346, 13, [[136.3029, 35.8285], [136.389, 35.9418]], "382"], ["南越前町", 35.7901, 136.1325, 13, [[136.0543, 35.729], [136.2106, 35.8512]], "404"], ["越前町", 35.9515, 136.0652, 13, [[135.9761, 35.9115], [136.1544, 35.9915]], "423"], ["美浜町", 35.6427, 135.957, 13, [[135.9092, 35.5814], [136.0047, 35.704]], "442"], ["高浜町", 35.5091, 135.5358, 13, [[135.4753, 35.4828], [135.5963, 35.5353]], "481"], ["おおい町", 35.441, 135.6168, 13, [[135.5491, 35.3887], [135.6844, 35.4933]], "483"], ["若狭町", 35.526, 135.8602, 13, [[135.809, 35.4481], [135.9114, 35.604]], "501"]]
 };
 </script>
-<script src="app.js?v=20261211g"></script>
+<script src="app.js?v=20261212b"></script>
 <div id="help" hidden>
   <div class="box" role="dialog" aria-modal="true" aria-labelledby="helpTitle">
     <h2 id="helpTitle">使い方</h2>

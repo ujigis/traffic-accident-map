@@ -235,6 +235,15 @@
         'heatmap-radius': ['interpolate', ['linear'], ['zoom'], 11, 6 * CR, 14, 14 * CR, 17, 32 * (1 + (CR - 1) * 0.3)],
         'heatmap-color': ramp,
         'heatmap-opacity': ['interpolate', ['linear'], ['zoom'], 11, 0.8, 15, 0.8, 17, 0.45] } });
+      map.addSource('bound', { type: 'vector', url: abs('data/bound.pmtiles') });
+      map.addLayer({ id: 'bd-city', type: 'line', source: 'bound', 'source-layer': 'city', minzoom: 6,
+        layout: { visibility: bdVis('bdCity') },
+        paint: { 'line-color': '#5b6b7d', 'line-opacity': ['interpolate', ['linear'], ['zoom'], 6, 0.35, 10, 0.7],
+          'line-width': ['interpolate', ['linear'], ['zoom'], 6, 0.4, 10, 0.9, 14, 1.6], 'line-dasharray': [4, 2] } });
+      map.addLayer({ id: 'bd-pref', type: 'line', source: 'bound', 'source-layer': 'pref',
+        layout: { visibility: bdVis('bdPref') },
+        paint: { 'line-color': '#2b3a4a', 'line-opacity': 0.85,
+          'line-width': ['interpolate', ['linear'], ['zoom'], 3, 0.6, 8, 1.4, 12, 2.4, 16, 3.2] } });
       map.addLayer({ id: 'pt', type: 'circle', source: 'core', 'source-layer': 'acc', minzoom: 11, layout: { 'circle-sort-key': ['case', ['==', ['get', 'ac'], 1], 1, 0] }, paint: {
         'circle-radius': ['interpolate', ['linear'], ['zoom'],
           11, ['case', ['==', ['get', 'ac'], 1], 3, 1.2],
@@ -376,6 +385,17 @@
     })();
     function cleanup() { if (map.getLayer('det')) map.removeLayer('det'); if (map.getSource('det')) map.removeSource('det'); }
   }
+  function bdVis(k) { var on = true; try { var v = localStorage.getItem(k); if (v !== null) on = v === '1'; } catch (e) { } return on ? 'visible' : 'none'; }
+  function initBoundary() {
+    ['bdPref', 'bdCity'].forEach(function (k) {
+      var el = $(k); if (!el) return; el.checked = bdVis(k) === 'visible';
+      el.addEventListener('change', function () {
+        try { localStorage.setItem(k, el.checked ? '1' : '0'); } catch (e) { }
+        var id = k === 'bdPref' ? 'bd-pref' : 'bd-city';
+        if (map.getLayer(id)) map.setLayoutProperty(id, 'visibility', el.checked ? 'visible' : 'none');
+      });
+    });
+  }
   function row(k, v) { return '<tr><th>' + k + '</th><td>' + v + '</td></tr>'; }
   function esc(s) { return String(s).replace(/[&<>]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]; }); }
   function renderDetail(f, d, loading) {
@@ -383,6 +403,9 @@
     var fatal = p.ac === 1;
     var title = d ? (q.yo + '年' + q.m + '月' + q.d + '日（' + DOW[(q.dw + 6) % 7] + '）' + q.h + '時' + (q.mi < 10 ? '0' : '') + q.mi + '分') : (p.y + '年 ' + p.m + '月 ' + p.h + '時台');
     h += '<h3>' + title + '</h3><span class="badge" style="background:' + (fatal ? '#d7191c' : '#2f6fb3') + '">' + lab('ac', p.ac) + '</span>死者' + p.dead + '人・負傷者' + p.inj + '人';
+    var gc = f.geometry.coordinates, gll = gc[1].toFixed(6) + ',' + gc[0].toFixed(6);
+    h += '<div class="gbtns"><a target="_blank" rel="noopener" href="https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=' + gll + '">ストリートビューで見る</a>' +
+      '<a target="_blank" rel="noopener" href="https://www.google.com/maps/search/?api=1&query=' + gll + '">Googleマップで見る</a></div>';
     if (cands.length > 1) {
       h += '<p style="margin:8px 0 0;font-size:12px;color:#6b7785">この付近の事故：' + cands.length + '件</p><ul class="cands">';
       cands.forEach(function (c, i) { h += '<li data-i="' + i + '" class="' + (i === curSel ? 'on' : '') + '">' + c.properties.y + '/' + c.properties.m + ' ' + c.properties.h + '時</li>'; });
@@ -623,6 +646,6 @@
   fetch('data/city.json').then(function (r) { return r.json(); }).catch(function () { return {}; }).then(function (c) { CITY = c; });
   fetch('data/codebook.json').then(function (r) { return r.json(); }).catch(function () { return {}; }).then(function (j) {
     cb = j; cb.pref = cb.pref || {};
-    loadHash(); buildUI(); syncUI(); initMap(); initExtras();
+    loadHash(); buildUI(); syncUI(); initMap(); initExtras(); initBoundary();
   });
 })();
