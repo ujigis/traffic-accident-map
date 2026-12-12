@@ -20,7 +20,7 @@
 <script>window.ANALYTICS_TOKEN = '0d008cdae6c64d668cb105897bf1d123';  /* Cloudflare Web Analytics のトークンを入れると、アクセス数の集計が有効になります */</script>
 
 <link rel="stylesheet" href="lib/maplibre-gl.css?v=5.24.1">
-<link rel="stylesheet" href="style.css?v=20261212j">
+<link rel="stylesheet" href="style.css?v=20261212k">
 </head>
 <body>
 <div id="app">
@@ -167,10 +167,11 @@
 </div>
 <script src="lib/maplibre-gl.js?v=5.24.1"></script>
 <script src="lib/pmtiles.js?v=3.2.1"></script>
-<script src="app.js?v=20261212j"></script>
+<script src="app.js?v=20261212k"></script>
 <div id="help" hidden>
   <div class="box" role="dialog" aria-modal="true" aria-labelledby="helpTitle">
     <h2 id="helpTitle">使い方</h2>
+    <p class="intro" style="margin:0 0 8px;line-height:1.7">警察庁が公開しているオープンデータ「交通事故統計情報」（2019〜2025年）の事故位置を、地図にしたものです。全国約218万件の人身事故を、ヒートマップや1件ごとの点で見られます。</p>
     <ul><li>左のパネルで、年・月・曜日・時間帯・事故の種類などを絞り込めます。</li><li>遠くではヒートマップ、ズーム11以上では事故1件ごとの点になります（赤＝死亡事故）。点をクリックすると詳細が出ます。</li><li>ヒートマップの色は「画面内での相対的な密度」で、件数そのものではありません。</li><li>月・時間帯・曜日・当事者・年齢・天候・昼夜の絞り込みは、ズーム11以上で反映されます。</li><li>「共有」で今の表示をURLで送れます。「画像で保存」で、地図を画像にできます。</li><li>対象は警察庁の人身事故（本票）のみで、物損事故は含みません。</li></ul>
     <button type="button" id="helpClose">閉じる</button>
   </div>

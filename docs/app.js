@@ -407,7 +407,7 @@
       sel.hidden = !rows.length;
     };
     sel.hidden = true; if (pi < 1) return;
-    if (CT) put(); else fetch('data/cities.json?v=20261212j').then(function (r) { return r.json(); }).then(function (j) { CT = j; put(); }).catch(function () { });
+    if (CT) put(); else fetch('data/cities.json?v=20261212k').then(function (r) { return r.json(); }).then(function (j) { CT = j; put(); }).catch(function () { });
   }
   function bdVis(k) { var on = true; try { var v = localStorage.getItem(k); if (v !== null) on = v === '1'; } catch (e) { } return on ? 'visible' : 'none'; }
   function initBoundary() {
