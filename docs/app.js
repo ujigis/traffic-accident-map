@@ -123,8 +123,8 @@
     buildColorUI();
     AREAS = CFG.areas || JUMP;
     fillSelect($('jump'), [['', CFG.jumpLabel || '（選択してください）']].concat(AREAS.map(function (j, i) { return [i, j[0]]; })));
-    $('jump').addEventListener('change', function (e) { if (e.target.value === '') return; var j = AREAS[+e.target.value]; if (j[4]) map.fitBounds(j[4], { padding: 30, maxZoom: 16 }); else map.flyTo({ center: [j[2], j[1]], zoom: j[3] }); if (CFG.chome) selectCity(j[5] || ''); if (!CFG.areas) fillCities(+e.target.value); });
-    if ($('jumpCity')) $('jumpCity').addEventListener('change', function () { var v = this.value; if (v === '') return; var r = this.options[this.selectedIndex].dataset.bb.split(',').map(Number); map.fitBounds([[r[0], r[1]], [r[2], r[3]]], { padding: 30, maxZoom: 15 }); });
+    $('jump').addEventListener('change', function (e) { if (e.target.value === '') return; var j = AREAS[+e.target.value]; if (j[4]) map.fitBounds(j[4], { padding: 30, maxZoom: 16 }); else map.flyTo({ center: [j[2], j[1]], zoom: j[3] }); if (CFG.chome) selectCity(j[5] || ''); if (!CFG.areas) fillCities(+e.target.value); if (CFG.areas) setHL('18', j[5] ? '18' + j[5] : ''); else { var pi = +e.target.value; setHL(pi > 0 ? (pi < 10 ? '0' : '') + pi : '', ''); } });
+    if ($('jumpCity')) $('jumpCity').addEventListener('change', function () { var v = this.value; if (v === '') return; var r = this.options[this.selectedIndex].dataset.bb.split(',').map(Number); map.fitBounds([[r[0], r[1]], [r[2], r[3]]], { padding: 30, maxZoom: 15 }); setHL('', v); });
     if (CFG.chome && $('chome')) $('chome').addEventListener('change', chomeChange);
     ['h0', 'h1'].forEach(function (id) { $(id).addEventListener('change', function () { S.h0 = +$('h0').value; S.h1 = +$('h1').value; apply(); }); });
     Array.prototype.forEach.call(document.querySelectorAll('input[name=mode]'), function (r) { r.addEventListener('change', function () { S.mode = r.value; apply(); }); });
@@ -245,6 +245,10 @@
         layout: { visibility: bdVis('bdPref') },
         paint: { 'line-color': '#2b3a4a', 'line-opacity': 0.85,
           'line-width': ['interpolate', ['linear'], ['zoom'], 3, 0.8, 8, 2.0, 12, 3.0, 16, 4.0] } });
+      var hlNone = ['==', ['get', 'c'], '__none'];
+      map.addLayer({ id: 'hl-fill', type: 'fill', source: 'bound', 'source-layer': 'city', filter: hlNone, paint: { 'fill-color': '#e60012', 'fill-opacity': 0.06 } });
+      map.addLayer({ id: 'hl-city', type: 'line', source: 'bound', 'source-layer': 'city', filter: hlNone, layout: { 'line-join': 'round' }, paint: { 'line-color': '#e60012', 'line-width': ['interpolate', ['linear'], ['zoom'], 5, 2, 10, 3.5, 14, 4.5] } });
+      map.addLayer({ id: 'hl-pref', type: 'line', source: 'bound', 'source-layer': 'pref', filter: ['==', ['get', 'pc'], '__none'], layout: { 'line-join': 'round' }, paint: { 'line-color': '#e60012', 'line-width': ['interpolate', ['linear'], ['zoom'], 3, 2, 8, 3.5, 12, 4.5] } });
       map.addLayer({ id: 'pt', type: 'circle', source: 'core', 'source-layer': 'acc', minzoom: 11, layout: { 'circle-sort-key': ['case', ['==', ['get', 'ac'], 1], 1, 0] }, paint: {
         'circle-radius': ['interpolate', ['linear'], ['zoom'],
           11, ['case', ['==', ['get', 'ac'], 1], 3, 1.2],
@@ -386,6 +390,14 @@
     })();
     function cleanup() { if (map.getLayer('det')) map.removeLayer('det'); if (map.getSource('det')) map.removeSource('det'); }
   }
+  /* 選んだ市区町村・都道府県の範囲を赤線で囲む */
+  function setHL(pref, city) {
+    if (!map.getLayer('hl-city')) return;
+    var no = ['==', ['get', 'c'], '__none'];
+    var fc = city ? ['==', ['get', 'c'], city] : no;
+    map.setFilter('hl-city', fc); map.setFilter('hl-fill', fc);
+    map.setFilter('hl-pref', ['==', ['get', 'pc'], (!city && pref) ? pref : '__none']);
+  }
   var CT = null;
   function fillCities(pi) {
     var sel = $('jumpCity'); if (!sel) return;
@@ -395,7 +407,7 @@
       sel.hidden = !rows.length;
     };
     sel.hidden = true; if (pi < 1) return;
-    if (CT) put(); else fetch('data/cities.json?v=20261212h').then(function (r) { return r.json(); }).then(function (j) { CT = j; put(); }).catch(function () { });
+    if (CT) put(); else fetch('data/cities.json?v=20261212j').then(function (r) { return r.json(); }).then(function (j) { CT = j; put(); }).catch(function () { });
   }
   function bdVis(k) { var on = true; try { var v = localStorage.getItem(k); if (v !== null) on = v === '1'; } catch (e) { } return on ? 'visible' : 'none'; }
   function initBoundary() {
