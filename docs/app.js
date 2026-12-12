@@ -407,7 +407,7 @@
       sel.hidden = !rows.length;
     };
     sel.hidden = true; if (pi < 1) return;
-    if (CT) put(); else fetch('data/cities.json?v=20261212k').then(function (r) { return r.json(); }).then(function (j) { CT = j; put(); }).catch(function () { });
+    if (CT) put(); else fetch('data/cities.json?v=20261212m').then(function (r) { return r.json(); }).then(function (j) { CT = j; put(); }).catch(function () { });
   }
   function bdVis(k) { var on = true; try { var v = localStorage.getItem(k); if (v !== null) on = v === '1'; } catch (e) { } return on ? 'visible' : 'none'; }
   function initBoundary() {
@@ -553,17 +553,59 @@
         'circle-radius': ['interpolate', ['linear'], ['zoom'], 10, 3.5, 14, 6, 17, 9],
         'circle-color': ['match', ['get', 'k'], 'es', '#2e9e5b', 'js', '#1a9aa8', 'hs', '#7b4fb5', 'kg', '#e6a817', 'hp', '#e84f9a', '#555'],
         'circle-stroke-color': '#fff', 'circle-stroke-width': 1.5 } }, 'pt');
+      map.addSource('buf', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
+      map.addLayer({ id: 'buf-fill', type: 'fill', source: 'buf', paint: { 'fill-color': ['match', ['get', 'r'], 500, '#f08c00', '#2b7bba'], 'fill-opacity': ['match', ['get', 'r'], 500, 0.16, 0.10] } }, 'fac');
+      map.addLayer({ id: 'buf-line', type: 'line', source: 'buf', paint: { 'line-color': ['match', ['get', 'r'], 500, '#d97706', '#2b7bba'], 'line-width': 1.6, 'line-dasharray': [4, 2] } }, 'fac');
+      ['buf500', 'buf1000'].forEach(function (id) { if ($(id)) $(id).addEventListener('change', facBuffer); });
+      map.on('moveend', facBuffer);
       map.on('mousemove', 'fac', function (e) { var f = e.features && e.features[0]; if (!f) return; var t = $('tip'); t.textContent = KIND[f.properties.k] + '：' + f.properties.n; t.hidden = false; t.style.left = (e.point.x + 14) + 'px'; t.style.top = (e.point.y + 14) + 'px'; });
       map.on('mouseleave', 'fac', function () { $('tip').hidden = true; });
       Array.prototype.forEach.call(document.querySelectorAll('input.fac'), function (c) { c.addEventListener('change', facFilter); });
-      facFilter();
+      facFilter(); map.on('moveend', facLabels); map.on('zoomend', facLabels);
     }).catch(function () { });
     Array.prototype.forEach.call(document.querySelectorAll('input[name=stab],input[name=ssort]'), function (r) { r.addEventListener('change', refreshStats); });
     $('csvBtn').addEventListener('click', saveCsv);
   }
+  /* 学校・病院からの距離圏（チェックを入れた瞬間に、いまの地図範囲の分だけ作る） */
+  function circlePoly(lng, lat, m) {
+    var dLat = m / 111320, dLon = m / (111320 * Math.cos(lat * Math.PI / 180)), ring = [];
+    for (var i = 0; i < 48; i++) { var a = i / 48 * 2 * Math.PI; ring.push([lng + dLon * Math.cos(a), lat + dLat * Math.sin(a)]); }
+    ring.push(ring[0]); return [ring];
+  }
+  function facBuffer() {
+    var src = map.getSource('buf'); if (!src || !FAC) return;
+    var rs = []; if ($('buf500') && $('buf500').checked) rs.push(500); if ($('buf1000') && $('buf1000').checked) rs.push(1000);
+    var feats = [];
+    if (rs.length && map.getZoom() >= 10 && window.polygonClipping) {
+      var on = {}; Array.prototype.forEach.call(document.querySelectorAll('input.fac'), function (c) { if (c.checked) on[c.value] = 1; });
+      var b = map.getBounds(), w = b.getWest() - 0.02, e = b.getEast() + 0.02, s = b.getSouth() - 0.015, n = b.getNorth() + 0.015;
+      var list = FAC.filter(function (r) { return on[r[0]] && r[2] >= w && r[2] <= e && r[3] >= s && r[3] <= n; }).slice(0, 800);
+      rs.forEach(function (m) {
+        if (!list.length) return;
+        try {
+          var u = polygonClipping.union.apply(null, list.map(function (r) { return circlePoly(r[2], r[3], m); }));
+          feats.push({ type: 'Feature', properties: { r: m }, geometry: { type: 'MultiPolygon', coordinates: u } });
+        } catch (er) { }
+      });
+    }
+    src.setData({ type: 'FeatureCollection', features: feats });
+  }
+  /* 学校・病院の名称ラベル（ズーム13以上、画面内のみ） */
+  var FL = [];
+  function facLabels() {
+    FL.forEach(function (m) { m.remove(); }); FL = [];
+    if (!FAC || map.getZoom() < 13) return;
+    var on = {}; Array.prototype.forEach.call(document.querySelectorAll('input.fac'), function (c) { if (c.checked) on[c.value] = 1; });
+    var b = map.getBounds(), n = 0, col = { es: '#2e9e5b', js: '#1a9aa8', hs: '#7b4fb5', kg: '#b98400', hp: '#d6337f' };
+    for (var i = 0; i < FAC.length && n < 200; i++) {
+      var r = FAC[i]; if (!on[r[0]] || !b.contains([r[2], r[3]])) continue;
+      var el = document.createElement('div'); el.className = 'facLabel'; el.textContent = r[1]; el.style.color = col[r[0]] || '#333';
+      FL.push(new maplibregl.Marker({ element: el, anchor: 'top', offset: [0, 7] }).setLngLat([r[2], r[3]]).addTo(map)); n++;
+    }
+  }
   function facFilter() {
     var on = Array.prototype.filter.call(document.querySelectorAll('input.fac'), function (c) { return c.checked; }).map(function (c) { return c.value; });
-    if (map.getLayer('fac')) map.setFilter('fac', ['in', ['get', 'k'], ['literal', on]]);
+    if (map.getLayer('fac')) map.setFilter('fac', ['in', ['get', 'k'], ['literal', on]]); facLabels(); facBuffer();
   }
   function initStats() {
     if (statReady || !LP || !chReady) return;
