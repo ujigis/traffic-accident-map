@@ -733,6 +733,15 @@
   function initInsight() {
     if (!$('insBtn') || !$('insight')) return;
     $('insBtn').addEventListener('click', function () { insSet(!insOn); });
+    if ($('insBtn2')) $('insBtn2').addEventListener('click', function () {
+      if (window.matchMedia && window.matchMedia('(max-width:760px)').matches) document.body.classList.remove('panel-open');
+      insSet(true); setTimeout(function () { if (map) map.resize(); }, 50);
+    });
+    if ($('insHelpLink')) $('insHelpLink').addEventListener('click', function (e) { e.preventDefault(); $('insHelp').hidden = false; });
+    if ($('insHelp')) {
+      $('insHelpClose').addEventListener('click', function () { $('insHelp').hidden = true; });
+      $('insHelp').addEventListener('click', function (e) { if (e.target === $('insHelp')) $('insHelp').hidden = true; });
+    }
     $('insClose').addEventListener('click', function () { insSet(false); });
     map.on('moveend', insRefresh);
   }
