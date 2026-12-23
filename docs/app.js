@@ -476,7 +476,12 @@
     var m = /(?:^|&)map=([\d.]+)\/(-?[\d.]+)\/(-?[\d.]+)/.exec(location.hash.slice(1)); if (!m) return null;
     return { zoom: +m[1], center: [+m[3], +m[2]] };
   }
+  function isReload() {
+    try { var n = performance.getEntriesByType('navigation')[0]; if (n) return n.type === 'reload'; return !!(performance.navigation && performance.navigation.type === 1); } catch (e) { return false; }
+  }
   function loadHash() {
+    /* 再読み込み(F5/Ctrl+F5)のときは絞り込み条件を初期状態に戻す（地図の位置だけ残す）。共有URLからの初回表示は従来どおり条件を復元 */
+    if (isReload()) return;
     var P = new URLSearchParams(location.hash.slice(1));
     var num = function (s) { return s === '' ? [] : s.split(',').map(Number); };
     if (P.has('y')) S.y = num(P.get('y')); if (P.has('m')) S.m = num(P.get('m')); if (P.has('w')) S.w = num(P.get('w'));
