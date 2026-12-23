@@ -559,7 +559,7 @@
   var LP = null, FAC = null, LPch = null, CITYN = {}, cityPop = {}, statReady = false;
   var KIND = { es: '小学校', js: '中学校', hs: '高等学校', kg: '幼稚園・こども園', hp: '病院' };
   function initLocal() {
-    fetch(CFG.local.pts).then(function (r) { return r.json(); }).then(function (j) { LP = j; initStats(); }).catch(function () { });
+    fetch(CFG.local.pts).then(function (r) { return r.json(); }).then(function (j) { LP = j; initStats(); initInsight(); }).catch(function () { });
     fetch(CFG.local.fac).then(function (r) { return r.json(); }).then(function (rows) {
       FAC = rows;
       var fc = { type: 'FeatureCollection', features: rows.map(function (r) { return { type: 'Feature', properties: { k: r[0], n: r[1] }, geometry: { type: 'Point', coordinates: [r[2], r[3]] } }; }) };
@@ -581,6 +581,163 @@
     Array.prototype.forEach.call(document.querySelectorAll('input[name=stab],input[name=ssort]'), function (r) { r.addEventListener('change', refreshStats); });
     $('csvBtn').addEventListener('click', saveCsv);
   }
+  /*INS-BEGIN*/
+  /* ---------- この範囲の事故の傾向（ブラウザ内の自動集計。福井県版のみ） ---------- */
+  var insOn = false, insMk = [], insTimer = null, insText = '', insHot = [];
+  var INS_BAND = [['朝（5〜9時）', 5, 9], ['昼（10〜15時）', 10, 15], ['夕方（16〜19時）', 16, 19], ['夜（20〜4時）', 20, 4]];
+  var INS_TY = [['人対車両', 1], ['車両相互', 21], ['車両単独', 41]];
+  function insBandOf(h) { for (var k = 0; k < INS_BAND.length; k++) { var b = INS_BAND[k]; if (b[1] <= b[2] ? (h >= b[1] && h <= b[2]) : (h >= b[1] || h <= b[2])) return k; } return 1; }
+  function insHas(list, a, b) { return list.indexOf(a) >= 0 || list.indexOf(b) >= 0; }
+  var INS_FEAT = [
+    { n: '夕方（16〜19時）の事故', f: function (c, i) { return c.h[i] >= 16 && c.h[i] <= 19; }, tip: '夕方は薄暮の時間帯です。早めにライトをつけ、歩行者や自転車の横断に気をつけましょう。' },
+    { n: '朝（7〜9時）の事故', f: function (c, i) { return c.h[i] >= 7 && c.h[i] <= 9; }, tip: '通勤・通学の時間帯です。交差点では一時停止と左右の確認を。' },
+    { n: '夜間（20〜4時）の事故', f: function (c, i) { return c.h[i] >= 20 || c.h[i] <= 4; }, tip: '夜間は発見が遅れがちです。ハイビームを使い、歩行者は反射材を。' },
+    { n: '65歳以上の方が関わる事故', f: function (c, i) { return c.aa[i] === 65 || c.aa[i] === 75 || c.ab[i] === 65 || c.ab[i] === 75; }, tip: '高齢の運転者・歩行者が関わる事故が目立ちます。横断や交差点では、お互いに余裕をもって。' },
+    { n: '歩行者が関わる事故', f: function (c, i) { return c.pa[i] === 61 || c.pb[i] === 61; }, tip: '歩行者が関わる事故が多い範囲です。横断歩道では歩行者を優先し、速度を落としましょう。' },
+    { n: '自転車が関わる事故', f: function (c, i) { return insHas([51, 52], c.pa[i], c.pb[i]); }, tip: '自転車との出会い頭に注意。右左折のときは、側方・後方の確認を。' },
+    { n: '二輪車が関わる事故', f: function (c, i) { var m = [31, 32, 33, 34, 35, 36, 43]; return m.indexOf(c.pa[i]) >= 0 || m.indexOf(c.pb[i]) >= 0; }, tip: '二輪車は死角に入りやすいです。右折や車線変更の前に、よく確認を。' },
+    { n: '車両単独の事故', f: function (c, i) { return c.ty[i] === 41; }, tip: 'カーブや路外へのはみ出しなど、単独の事故が目立ちます。速度を抑え、路面の状態に気をつけて。' },
+    { n: '雨の日の事故', f: function (c, i) { return c.wx[i] === 3; }, tip: '雨の日はブレーキが効くまでの距離が伸びます。車間距離を広めに。' },
+    { n: '雪の日の事故', f: function (c, i) { return c.wx[i] === 5; }, tip: '雪の日は、速度を落として、早めのブレーキを。' },
+    { n: '冬（12〜2月）の事故', f: function (c, i) { return c.m[i] === 12 || c.m[i] <= 2; }, tip: '冬は路面の凍結や積雪に注意。時間に余裕をもって出かけましょう。' },
+    { n: '土日・祝日の事故', f: function (c, i) { return c.dw[i] === 1 || c.dw[i] === 7 || c.hl[i] === 1; }, tip: '休日は行楽や買い物の車が増えます。普段と違う道では、特にゆとりを。' }
+  ];
+  function insPlace(idx) {
+    var c = LP.cols, cnt = {}, best = '', bn = 0;
+    idx.forEach(function (i) {
+      var k = c.ch[i] >= 0 ? LP.L[c.ch[i]] : c.city[i] + '|';
+      cnt[k] = (cnt[k] || 0) + 1; if (cnt[k] > bn) { bn = cnt[k]; best = k; }
+    });
+    var p = best.split('|'); return ((CITYN[p[0]] || '') + (p[1] ? ' ' + p[1] : '')).trim() || '福井県内';
+  }
+  function insAnalyze(inr, base, baseN) {
+    var c = LP.cols, N = inr.length, r = { N: N };
+    r.dead = 0; r.injured = 0; r.fatal = 0;
+    var fc = INS_FEAT.map(function () { return 0; }), band = [0, 0, 0, 0], ty = [0, 0, 0, 0], city = {};
+    inr.forEach(function (i) {
+      r.dead += c.dead[i]; r.injured += c.inj[i]; if (c.ac[i] === 1) r.fatal++;
+      INS_FEAT.forEach(function (ft, j) { if (ft.f(c, i)) fc[j]++; });
+      band[insBandOf(c.h[i])]++;
+      var t = c.ty[i]; ty[t === 1 ? 0 : t === 21 ? 1 : t === 41 ? 2 : 3]++;
+      city[c.city[i]] = (city[c.city[i]] || 0) + 1;
+    });
+    r.band = band; r.ty = ty;
+    var tc = Object.keys(city).sort(function (a, b) { return city[b] - city[a]; });
+    r.cityTop = tc.length ? CITYN[tc[0]] || '' : ''; r.cityShare = tc.length ? city[tc[0]] / N : 0; r.cityNum = tc.length;
+    r.feat = [];
+    INS_FEAT.forEach(function (ft, j) {
+      var s = fc[j] / N, bs = base[j] / baseN;
+      if (fc[j] >= 6 && bs > 0 && s / bs >= 1.25) r.feat.push({ n: ft.n, tip: ft.tip, cnt: fc[j], s: s, bs: bs, ratio: s / bs });
+    });
+    r.feat.sort(function (a, b) { return b.ratio - a.ratio; }); r.feat = r.feat.slice(0, 4);
+    /* 事故が集まっている場所：およそ220m四方のマスで数え、まわり8マスも足して順位をつける */
+    var DX = 0.0025, DY = 0.002, cells = {};
+    inr.forEach(function (i) {
+      var gx = Math.floor(c.lon[i] / DX), gy = Math.floor(c.lat[i] / DY), k = gx + ',' + gy;
+      (cells[k] = cells[k] || { gx: gx, gy: gy, idx: [] }).idx.push(i);
+    });
+    var ks = Object.keys(cells), sm = ks.map(function (k) {
+      var q = cells[k], tot = 0, ids = [];
+      for (var a = -1; a <= 1; a++) for (var b = -1; b <= 1; b++) { var o = cells[(q.gx + a) + ',' + (q.gy + b)]; if (o) { tot += o.idx.length; ids = ids.concat(o.idx); } }
+      return { gx: q.gx, gy: q.gy, tot: tot, ids: ids };
+    }).sort(function (a, b) { return b.tot - a.tot; });
+    var picked = [];
+    sm.forEach(function (q) {
+      if (picked.length >= 3 || q.tot < 5) return;
+      for (var k = 0; k < picked.length; k++) if (Math.abs(picked[k].gx - q.gx) <= 2 && Math.abs(picked[k].gy - q.gy) <= 2) return;
+      picked.push(q);
+    });
+    r.hot = picked.map(function (q) {
+      var lo = 0, la = 0, f = 0, bd = [0, 0, 0, 0], td = [0, 0, 0, 0];
+      q.ids.forEach(function (i) { lo += c.lon[i]; la += c.lat[i]; if (c.ac[i] === 1) f++; bd[insBandOf(c.h[i])]++; var t = c.ty[i]; td[t === 1 ? 0 : t === 21 ? 1 : t === 41 ? 2 : 3]++; });
+      var m = q.ids.length, bi = bd.indexOf(Math.max.apply(null, bd)), ti = td.indexOf(Math.max.apply(null, td)), note = [];
+      if (ti < 3 && td[ti] / m >= 0.5) note.push(INS_TY[ti][0] + 'が多い');
+      if (bd[bi] / m >= 0.4) note.push(INS_BAND[bi][0].replace(/（.*/, '') + 'に多い');
+      return { n: m, fatal: f, lon: lo / m, lat: la / m, name: insPlace(q.ids), note: note.join('・') };
+    });
+    return r;
+  }
+  function insYears() { return S.y.length === YEARS.length ? YEARS[0] + '〜' + YEARS[YEARS.length - 1] + '年' : S.y.slice().sort().join('・') + '年'; }
+  function insFiltered() { return S.y.length < YEARS.length || S.m.length < 12 || S.h0 !== 0 || S.h1 !== 23 || S.w.length < 8 || S.pa || S.ag || S.wx || S.dn || S.ac !== 'all' || S.ty !== 'all'; }
+  function insBars(labels, vals, N) {
+    return labels.map(function (l, i) { var p = N ? vals[i] / N * 100 : 0; return '<div class="insBar"><span>' + l + '</span><i><b style="width:' + p.toFixed(0) + '%"></b></i><em>' + p.toFixed(0) + '%</em></div>'; }).join('');
+  }
+  function insClearMk() { insMk.forEach(function (m) { m.remove(); }); insMk = []; }
+  function insRender() {
+    if (!insOn) return;
+    var box = $('insBody');
+    if (!LP || !statReady) { box.innerHTML = '<p class="note">データを読み込んでいます…</p>'; setTimeout(insRender, 600); return; }
+    var c = LP.cols, n = c.y.length, b = map.getBounds(), w = b.getWest(), e = b.getEast(), s = b.getSouth(), nn = b.getNorth();
+    var inr = [], base = INS_FEAT.map(function () { return 0; }), baseN = 0;
+    for (var i = 0; i < n; i++) {
+      if (!matchPt(i)) continue;
+      baseN++; INS_FEAT.forEach(function (ft, j) { if (ft.f(c, i)) base[j]++; });
+      if (c.lon[i] >= w && c.lon[i] <= e && c.lat[i] >= s && c.lat[i] <= nn) inr.push(i);
+    }
+    insClearMk();
+    var yr = insYears(), cond = insFiltered() ? '左の条件で絞り込んだ' : '', h = '';
+    if (!inr.length) {
+      insText = ''; insHot = [];
+      box.innerHTML = '<p>この範囲には、' + yr + 'の' + cond + '人身事故がありません。地図を動かすか、左の条件を変えてみてください。</p>';
+      return;
+    }
+    var r = insAnalyze(inr, base, baseN), lines = [];
+    insHot = r.hot;
+    var where = r.cityShare >= 0.6 ? '主に' + r.cityTop : (r.cityNum > 1 ? r.cityTop + 'ほか' + (r.cityNum - 1) + '市町' : r.cityTop);
+    h += '<p class="insMeta">範囲：' + esc(where || '福井県内') + '<br>' + yr + 'の' + cond + '人身事故 <b>' + nf(r.N) + '件</b>（死亡事故 ' + nf(r.fatal) + '件・死者 ' + nf(r.dead) + '人・負傷者 ' + nf(r.injured) + '人）</p>';
+    lines.push('【この範囲の事故の傾向】' + (where || '福井県内') + '／' + yr + 'の' + cond + '人身事故 ' + nf(r.N) + '件（死亡事故 ' + r.fatal + '件、死者 ' + r.dead + '人、負傷者 ' + r.injured + '人）');
+    h += '<h4>気をつけたい点</h4>';
+    if (r.feat.length) {
+      h += '<ul class="insList">';
+      r.feat.forEach(function (f) {
+        h += '<li><b>' + f.n + 'が多め</b>：' + Math.round(f.s * 100) + '%（県内平均 ' + Math.round(f.bs * 100) + '%）<br><span>' + f.tip + '</span></li>';
+        lines.push('・' + f.n + 'が多め：' + Math.round(f.s * 100) + '%（県内平均 ' + Math.round(f.bs * 100) + '%）。' + f.tip);
+      });
+      h += '</ul>';
+    } else {
+      h += '<p class="note">県内全体と比べて、目立った偏りは見つかりませんでした（件数が少ない場合は、範囲を広げてみてください）。</p>';
+      lines.push('・県内全体と比べて、目立った偏りはありません。');
+    }
+    h += '<h4>事故が集まっている場所</h4>';
+    if (r.hot.length) {
+      h += '<ol class="insHot">';
+      r.hot.forEach(function (q, k) {
+        h += '<li data-k="' + k + '"><b>' + esc(q.name) + '付近</b>　' + nf(q.n) + '件' + (q.fatal ? '（うち死亡事故 ' + q.fatal + '件）' : '') + (q.note ? '<br><span>' + esc(q.note) + '</span>' : '') + '</li>';
+        lines.push((k + 1) + '. ' + q.name + '付近：' + q.n + '件' + (q.fatal ? '（死亡事故 ' + q.fatal + '件）' : '') + (q.note ? '（' + q.note + '）' : ''));
+        var el = document.createElement('div'); el.className = 'insMk'; el.textContent = k + 1;
+        insMk.push(new maplibregl.Marker({ element: el }).setLngLat([q.lon, q.lat]).addTo(map));
+      });
+      h += '</ol><p class="note">約220m四方のマスで数え、まわりも含めて多い順に最大3か所を出しています。クリックで、その場所へ移動します。</p>';
+    } else {
+      h += '<p class="note">特に集中している場所は見つかりませんでした（件数が少ないか、散らばっています）。</p>';
+      lines.push('・特に集中している場所はありません。');
+    }
+    h += '<h4>時間帯</h4>' + insBars(INS_BAND.map(function (x) { return x[0]; }), r.band, r.N);
+    h += '<h4>事故の型</h4>' + insBars(['人対車両', '車両相互', '車両単独', 'その他'], r.ty, r.N);
+    h += '<p class="note">警察庁の人身事故データ（物損事故を含まない）を、この画面の範囲で自動集計したものです。過去の傾向を示すもので、これから起きる事故を予測するものではありません。</p>';
+    h += '<button type="button" id="insCopy">この結果をコピー</button>';
+    insText = lines.join('\n') + '\n（出典：警察庁 交通事故統計情報オープンデータ。福井県交通事故マップ ' + location.origin + location.pathname + '）';
+    box.innerHTML = h;
+    Array.prototype.forEach.call(box.querySelectorAll('.insHot li'), function (li) { li.addEventListener('click', function () { var q = insHot[+li.dataset.k]; map.flyTo({ center: [q.lon, q.lat], zoom: Math.max(map.getZoom(), 16) }); }); });
+    $('insCopy').addEventListener('click', function () {
+      var btn = this, ok = function () { btn.textContent = 'コピーしました'; setTimeout(function () { btn.textContent = 'この結果をコピー'; }, 1500); };
+      if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(insText).then(ok, function () { });
+      else { var ta = document.createElement('textarea'); ta.value = insText; document.body.appendChild(ta); ta.select(); try { document.execCommand('copy'); ok(); } catch (er) { } document.body.removeChild(ta); }
+    });
+  }
+  function insRefresh() { if (!insOn) return; clearTimeout(insTimer); insTimer = setTimeout(insRender, 250); }
+  function insSet(on) {
+    insOn = on; $('insight').hidden = !on; $('insBtn').classList.toggle('on', on);
+    if (on) { insRender(); } else { insClearMk(); }
+  }
+  function initInsight() {
+    if (!$('insBtn') || !$('insight')) return;
+    $('insBtn').addEventListener('click', function () { insSet(!insOn); });
+    $('insClose').addEventListener('click', function () { insSet(false); });
+    map.on('moveend', insRefresh);
+  }
+  /*INS-END*/
+
   /* 学校・病院からの距離圏（チェックを入れた瞬間に、いまの地図範囲の分だけ作る） */
   function circlePoly(lng, lat, m) {
     var dLat = m / 111320, dLon = m / (111320 * Math.cos(lat * Math.PI / 180)), ring = [];
@@ -695,6 +852,7 @@
     $('statTable').innerHTML = html;
     Array.prototype.forEach.call($('statTable').querySelectorAll('tr.row'), function (tr) { tr.addEventListener('click', function () { gotoArea(tr.dataset.c, tr.dataset.n); }); });
     $('statNote').textContent = '条件に合う福井県内の事故：' + nf(total) + '件。千人あたり＝選択期間の合計件数÷令和2年国勢調査の人口×1000' + (tab === 'city' ? '。' : '（人口300人未満の地区は除外）。') + '行をクリックすると地図が移動します。';
+    insRefresh();
   }
   function gotoArea(c, name) {
     var idx = -1; AREAS.forEach(function (j, i) { if (j[5] === c) idx = i; });
